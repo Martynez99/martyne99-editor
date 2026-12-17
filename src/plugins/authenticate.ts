@@ -1,3 +1,4 @@
+import fp from "fastify-plugin";
 import type { FastifyPluginAsync } from "fastify";
 
 const authenticatePlugin: FastifyPluginAsync = async (app) => {
@@ -6,9 +7,10 @@ const authenticatePlugin: FastifyPluginAsync = async (app) => {
       await request.jwtVerify();
       request.authUser = { sub: request.user.sub, role: request.user.role };
     } catch {
-      reply.code(401).send({ error: "Unauthorized", message: "A valid access token is required." });
+      return reply.code(401).send({ error: "Unauthorized", message: "A valid access token is required." });
     }
   });
 };
 
-export default authenticatePlugin;
+// Decorate the parent Fastify scope so sibling route plugins can use the hook.
+export default fp(authenticatePlugin, { name: "authenticate-plugin" });
