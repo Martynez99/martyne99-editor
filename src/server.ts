@@ -1,6 +1,7 @@
 import "dotenv/config";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
+import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
 import sensible from "@fastify/sensible";
@@ -22,6 +23,10 @@ async function buildServer() {
   });
 
   await app.register(sensible);
+  await app.register(cors, {
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",").map((value) => value.trim()) : false,
+    credentials: true
+  });
   await app.register(cookie);
   await app.register(jwt, { secret: required("JWT_ACCESS_SECRET") });
   await app.register(rateLimit, { global: true, max: 100, timeWindow: "1 minute" });
