@@ -73,7 +73,11 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const next = await app.prisma.$transaction(async (tx) => {
-      await tx.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+      const revoked = await tx.session.updateMany({
+        where: { id: session.id, revokedAt: null, expiresAt: { gt: new Date() } },
+        data: { revokedAt: new Date() }
+      });
+      if (revoked.count !== 1) return null;
       const refreshToken = (await import("node:crypto")).randomBytes(48).toString("base64url");
       const accessToken = app.jwt.sign(
         { sub: session.user.id, role: session.user.role },
@@ -89,6 +93,10 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return { refreshToken, accessToken };
     });
 
+    if (!next) {
+      reply.clearCookie(REFRESH_COOKIE, { path: "/auth" });
+      return reply.code(401).send({ error: "Refresh session has already been used or revoked." });
+    }
     setRefreshCookie(reply, next.refreshToken);
     return reply.send({ accessToken: next.accessToken, tokenType: "Bearer", expiresIn: process.env.JWT_ACCESS_TTL ?? "15m" });
   });
